@@ -5,7 +5,8 @@
 <title>For Leen 🎄</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}html,body{height:100%;overflow:hidden;background:#04101e;font-family:Georgia,'Times New Roman',serif;color:#fff}
-#scene{position:fixed;inset:0}
+#scene{position:fixed;inset:0;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
+#orbitHint{position:fixed;left:50%;transform:translateX(-50%);top:4.5%;z-index:6;background:rgba(4,24,18,.62);border:1px solid rgba(255,215,130,.45);color:#ffe9b8;border-radius:999px;padding:9px 18px;font-size:clamp(13px,3.6vw,16px);letter-spacing:.02em;opacity:0;transition:opacity 1.2s;pointer-events:none;white-space:nowrap;text-shadow:0 0 12px rgba(255,200,80,.6)}
 #letterStage{position:fixed;inset:0;z-index:12;background:radial-gradient(ellipse at 50% 70%,#0b2a1e 0%,#04101e 65%);cursor:pointer;transition:opacity 1.4s}
 #letters{position:absolute;inset:0;width:100%;height:100%}
 #letterHint{position:absolute;left:0;right:0;bottom:9%;text-align:center;color:#ffe9b8;font-style:italic;font-size:clamp(16px,4.5vw,21px);text-shadow:0 0 18px rgba(255,200,80,.7);opacity:0;transition:opacity 1.2s;pointer-events:none;animation:pulse 2.2s infinite}
@@ -27,8 +28,21 @@
 .globe span{filter:drop-shadow(0 0 10px rgba(255,220,140,.9))}
 #choose h2{font-size:clamp(24px,6vw,38px);font-weight:normal;color:#ffe9b8;text-shadow:0 0 22px rgba(255,200,80,.6)}
 #choose p{color:#bcd6c8;font-style:italic}
+#store{justify-content:flex-start;overflow-y:auto;padding-top:34px;padding-bottom:40px}
+#store h2{font-size:clamp(24px,6vw,38px);font-weight:normal;color:#ffe9b8;text-shadow:0 0 22px rgba(255,200,80,.6)}
+#store .free{color:#bcd6c8;font-style:italic;margin-top:-12px}
+#store>*{flex:none}
+#previewTree{width:min(42vw,170px);height:auto;filter:drop-shadow(0 0 22px rgba(90,255,160,.35))}
+.shop{width:min(90vw,560px);text-align:left}
+.shop h3{color:#ffe9b8;font-weight:normal;margin:16px 0 8px;font-size:18px}
+.opts{display:flex;gap:10px;flex-wrap:wrap}
+.opt{flex:1 1 30%;min-width:104px;background:rgba(10,34,28,.78);border:1px solid rgba(255,215,130,.35);border-radius:16px;padding:11px 8px;color:#eaf6ee;font-family:inherit;font-size:14px;cursor:pointer}
+.opt.sel{border-color:#ffd98a;box-shadow:0 0 18px rgba(255,205,110,.55);background:rgba(38,66,44,.9)}
+.sw{display:flex;gap:4px;justify-content:center;margin-bottom:7px}
+.sw i{width:17px;height:17px;border-radius:50%;display:block;box-shadow:0 0 8px rgba(255,255,255,.35) inset}
+#buildTree{margin-top:26px;font-size:20px;padding:16px 42px}
 </style></head><body>
-<div id="scene"></div>
+<div id="scene"></div><div id="orbitHint">drag to look around • pinch to zoom</div>
 <div id="msg"><div class="main">Wishing you a Merry Christmas<br>and a Happy New Year ✨</div><div class="sub">I wish I could be there with you next Christmas 🤍</div></div>
 <div id="letterStage"><canvas id="letters"></canvas><div id="letterTitle">🎄 For Leen 🎄</div><div id="letterHint">✨ tap to open ✨</div></div>
 <div id="cardStage" class="stage"><div class="card"><h2>Wishing you a Merry Christmas<br>and a Happy New Year ✨</h2><p>I wish I could be there with you next Christmas 🤍</p></div><button class="next" id="toGlobes">continue ✨</button></div>
@@ -37,9 +51,16 @@
 <button class="globe" aria-label="snow globe with snowman"><span>☃️</span></button>
 <button class="globe" aria-label="snow globe with star"><span>⭐</span></button>
 </div></div>
+<div id="store" class="stage"><h2>🎄 decorate your tree 🎄</h2><p class="free">a little store, just for you — everything is free 🤍</p>
+<svg id="previewTree" viewBox="0 0 200 230"><polygon id="pvStar" points="100,4 108,26 131,26 112,40 119,63 100,49 81,63 88,40 69,26 92,26" fill="#ffe27a"/>
+<polygon id="pvTree" points="100,42 140,112 122,112 158,172 42,172 78,112 60,112" fill="#1d7a45"/>
+<path id="pvGarland" d="M72,92 Q100,108 128,92 M60,132 Q100,152 140,132 M50,164 Q100,186 150,164" fill="none" stroke="#ffd27a" stroke-width="4" stroke-linecap="round"/>
+<g id="pvOrns"></g><rect x="90" y="172" width="20" height="26" rx="3" fill="#5a3a22"/></svg>
+<div class="shop" id="shop"></div>
+<button class="next" id="buildTree">✨ build my tree ✨</button></div>
 <script src="assets/three.min.js"></script>
 <script>
-const mob=innerWidth<700, Q=mob?0.55:1;
+const mob=innerWidth<700, Q=mob?0.68:1;
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 document.getElementById('scene').appendChild(renderer.domElement);
@@ -62,38 +83,42 @@ const p=new THREE.Points(geo,m);scene.add(p);return p;}
 
 // ---- tree particles: spiral cone layers ----
 const treeGroup=new THREE.Group();scene.add(treeGroup);
-const H=9.5,R=3.6,N=Math.floor(26000*Q);
+const H=9.5,R=3.6,N=Math.floor(56000*Q);
 const tPos=new Float32Array(N*3),tCol=new Float32Array(N*3),tTarget=new Float32Array(N*3),tDelay=new Float32Array(N);
 const greens=[[0.10,0.75,0.35],[0.16,0.95,0.45],[0.05,0.55,0.28],[0.45,1.0,0.55]];
 for(let i=0;i<N;i++){
   const t=Math.pow(Math.random(),0.82);            // 0 bottom → 1 top
-  const y=t*H, r=R*(1-t)*(0.72+0.28*Math.random());
+  const tier=Math.floor(t*11)/11;                  // layered branch tiers
+  const droop=(t-tier)*1.15;                       // branches droop at tier edges
+  const y=t*H-droop*0.55, r=R*(1-t)*(0.45+0.62*Math.pow(Math.random(),0.55))*(1+droop*0.35);
   const a=Math.random()*Math.PI*2 + t*14;          // spiral twist
   tTarget[i*3]=Math.cos(a)*r; tTarget[i*3+1]=y; tTarget[i*3+2]=Math.sin(a)*r;
   // start scattered on the ground / around
   const sa=Math.random()*Math.PI*2, sr=4+Math.random()*9;
   tPos[i*3]=Math.cos(sa)*sr; tPos[i*3+1]=-1.5+Math.random()*2; tPos[i*3+2]=Math.sin(sa)*sr;
-  const g=greens[(Math.random()*greens.length)|0], b=0.4+Math.random()*0.55;
+  const g=greens[(Math.random()*greens.length)|0];
+  const depth=0.45+0.55*(r/(R*(1-t)+0.001));      // outer needles brighter = 3D shading
+  const b=(0.32+Math.random()*0.55)*depth;
   tCol[i*3]=g[0]*b;tCol[i*3+1]=g[1]*b;tCol[i*3+2]=g[2]*b;
   tDelay[i]=t*0.75+Math.random()*0.15;             // grows bottom → top
 }
-const tStart=new Float32Array(tPos);
+const tStart=new Float32Array(tPos);const tColBase=new Float32Array(tCol);
 const treeGeo=new THREE.BufferGeometry();
 treeGeo.setAttribute('position',new THREE.BufferAttribute(tPos,3));
 treeGeo.setAttribute('color',new THREE.BufferAttribute(tCol,3));
-const tree=new THREE.Points(treeGeo,new THREE.PointsMaterial({size:0.14,map:TEX,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+const tree=new THREE.Points(treeGeo,new THREE.PointsMaterial({size:0.105,map:TEX,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
 treeGroup.add(tree);
 
 // golden spiral garland
-(function(){const n=Math.floor(2600*Q),p=[],c=[];
+(function(){const n=Math.floor(5600*Q),p=[],c=[];
 for(let i=0;i<n;i++){const t=i/n,y=t*H,r=R*(1-t)*0.99+0.06,a=t*Math.PI*2*7;
 p.push(Math.cos(a)*r,y,Math.sin(a)*r);const b=0.8+Math.random()*0.7;c.push(1*b,0.78*b,0.3*b);}
-const g=points(p,c,0.11);treeGroup.add(g);scene.remove(g);})();
+const g=points(p,c,0.11);treeGroup.add(g);scene.remove(g);window._garland=g;})();
 
 // ornaments: glowing baubles on the cone
 const ornGroup=new THREE.Group();treeGroup.add(ornGroup);
 const ornCols=[0xff4d6d,0xffd166,0x6ee7ff,0xc39bff,0xff9f6e,0xffffff];
-for(let i=0;i<Math.floor(150*Q)+60;i++){
+for(let i=0;i<Math.floor(240*Q)+80;i++){
   const t=Math.pow(Math.random(),0.9),y=0.4+t*(H-1),r=R*(1-y/H)*0.98,a=Math.random()*Math.PI*2;
   const s=new THREE.Mesh(new THREE.SphereGeometry(0.09+Math.random()*0.07,12,12),
     new THREE.MeshBasicMaterial({color:ornCols[i%ornCols.length]}));
@@ -113,10 +138,10 @@ const starGroup=new THREE.Group();starGroup.position.y=H+0.55;treeGroup.add(star
 for(let i=0;i<10;i++){const r=i%2?0.26:0.62,a=i/10*Math.PI*2-Math.PI/2;
 const x=Math.cos(a)*r,y=Math.sin(a)*r;i?shape.lineTo(x,y):shape.moveTo(x,y);}
 shape.closePath();
-const star=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xffe27a,side:THREE.DoubleSide}));
+const star=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xffe27a,side:THREE.DoubleSide}));window._starMesh=star;
 starGroup.add(star);
 const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX,color:0xffd27a,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending}));
-halo.scale.set(3.4,3.4,1);starGroup.add(halo);})();
+halo.scale.set(3.4,3.4,1);starGroup.add(halo);window._starHalo=halo;})();
 starGroup.scale.setScalar(0.001);
 
 // snow
@@ -191,7 +216,31 @@ scene.add(pts);fireworks.push({pts,vel,age:0});}
 
 treeGroup.position.y=-1.55;
 let started=false,t0=0,mx=0,my=0;
-addEventListener('pointermove',e=>{mx=(e.clientX/innerWidth-0.5)*2;my=(e.clientY/innerHeight-0.5)*2;});
+// ---- orbit controls: 1 finger/mouse drag rotate, pinch/wheel zoom, 2-finger pan (clamped) ----
+const orbit={theta:0,phi:1.59,radius:mob?23:19,tTheta:0,tPhi:1.59,tRadius:mob?23:19,
+  target:new THREE.Vector3(0,4.6,0),tTarget:new THREE.Vector3(0,4.6,0),lastTouch:0};
+const pointers=new Map();let pinchDist=0,pinchMid=null;
+const sceneEl=document.getElementById('scene');
+function orbitHint(show){const h=document.getElementById('orbitHint');if(h)h.style.opacity=show?1:0;}
+sceneEl.addEventListener('pointerdown',e=>{if(!started)return;sceneEl.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});orbit.lastTouch=performance.now();orbitHint(false);});
+sceneEl.addEventListener('pointermove',e=>{if(!started||!pointers.has(e.pointerId))return;
+  const prev=pointers.get(e.pointerId),dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});orbit.lastTouch=performance.now();
+  if(pointers.size===1){orbit.tTheta-=dx*0.0055;orbit.tPhi=Math.max(0.38,Math.min(1.68,orbit.tPhi-dy*0.005));}
+  else if(pointers.size===2){const pts=[...pointers.values()];
+    const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    const mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};
+    if(pinchDist>0)orbit.tRadius=Math.max(10,Math.min(34,orbit.tRadius*pinchDist/d));
+    if(pinchMid){const s=orbit.tRadius*0.0011;
+      orbit.tTarget.x=Math.max(-3,Math.min(3,orbit.tTarget.x-(mid.x-pinchMid.x)*s));
+      orbit.tTarget.y=Math.max(1.6,Math.min(7.2,orbit.tTarget.y+(mid.y-pinchMid.y)*s));}
+    pinchDist=d;pinchMid=mid;}});
+function endPointer(e){pointers.delete(e.pointerId);if(pointers.size<2){pinchDist=0;pinchMid=null;}}
+sceneEl.addEventListener('pointerup',endPointer);sceneEl.addEventListener('pointercancel',endPointer);
+sceneEl.addEventListener('wheel',e=>{if(!started)return;e.preventDefault();orbit.lastTouch=performance.now();orbitHint(false);
+  orbit.tRadius=Math.max(10,Math.min(34,orbit.tRadius*(e.deltaY>0?1.09:0.92)));},{passive:false});
+sceneEl.addEventListener('touchmove',e=>{if(started)e.preventDefault();},{passive:false});
 function showStage(id){document.querySelectorAll('.stage').forEach(e=>e.style.display='none');
  if(id)document.getElementById(id).style.display='flex';}
 
@@ -207,18 +256,21 @@ function buildLetters(){
   LW=innerWidth;LH=innerHeight;lc.width=LW*dpr;lc.height=LH*dpr;lx.setTransform(dpr,0,0,dpr,0,0);
   const ew=Math.min(LW*0.86,540),eh=ew*0.62,ex=(LW-ew)/2,ey=LH*0.5-eh/2;
   letterPts=[];
-  const step=mob?10:11;
+  const step=mob?5.6:6.4;
   for(let y=ey;y<=ey+eh;y+=step)for(let x=ex;x<=ex+ew;x+=step){
     const nx=(x-ex)/ew,ny=(y-ey)/eh;
-    const flap=ny<0.5-Math.abs(nx-0.5);            // top triangle = envelope flap
-    const edge=nx<0.03||nx>0.97||ny<0.045||ny>0.955||Math.abs(ny-(0.5-Math.abs(nx-0.5)))<0.035;
-    const seal=Math.hypot(nx-0.5,(ny-0.5)*1.6)<0.085; // heart seal at flap tip
-    if(!edge&&!seal&&Math.random()<0.42)continue;  // airy letter fill
+    const flapLine=0.52-Math.abs(nx-0.5)*1.04;
+    const flap=ny<flapLine;                        // top triangle = envelope flap
+    const sideFold=Math.abs(ny-(0.52-Math.abs(nx-0.5)*0.96))<0.018&&ny>0.45; // lower fold seams
+    const edge=nx<0.022||nx>0.978||ny<0.032||ny>0.968||Math.abs(ny-flapLine)<0.026||sideFold;
+    const seal=Math.hypot(nx-0.5,(ny-0.52)*1.55)<0.062; // heart seal at flap tip
+    if(!edge&&!seal&&Math.random()<0.10)continue;  // dense letter fill, clear shape
     const a=Math.random()*6.28,r=Math.max(LW,LH)*(0.55+Math.random()*0.5);
     letterPts.push({x,y,sx:LW/2+Math.cos(a)*r,sy:LH/2+Math.sin(a)*r,
       ch:seal?'♥':GLYPHS[(Math.random()*GLYPHS.length)|0],
-      col:seal?'#ff8fab':(edge?'#ffe9b8':LCOLS[(Math.random()*LCOLS.length)|0]),
-      size:seal?13:(edge?12:9+Math.random()*4),flap,seal,
+      col:seal?'#ff8fab':(edge?'#ffe9b8':(flap?['#fff6d8','#ffe9b8','#ffd98a','#fff3cf'][(Math.random()*4)|0]:['#2e8f5b','#3fae6d','#2b6f8e','#7a9a5b'][(Math.random()*4)|0])),
+      size:seal?12:(edge?10.5:7.5+Math.random()*3.5),flap,seal,
+      shade:flap?1:(0.5+0.35*(1-ny)),
       delay:Math.random()*0.55,ph:Math.random()*6.28,
       dx:(nx-0.5)*(1.6+Math.random()*1.6),dy:-0.6-Math.random()*1.8});
   }
@@ -232,6 +284,14 @@ function drawLetters(now){
   requestAnimationFrame(drawLetters);
   lx.clearRect(0,0,LW,LH);
   const t=(now-letterT0)/1000,env=letterPts._env;
+  // soft shadow + warm glow behind envelope for depth
+  const assembleK=Math.min(1,t/3);
+  lx.save();lx.globalAlpha=0.55*assembleK;
+  const grd=lx.createRadialGradient(LW/2,env.ey+env.eh*0.62,10,LW/2,env.ey+env.eh*0.62,env.ew*0.72);
+  grd.addColorStop(0,'rgba(255,205,110,.34)');grd.addColorStop(0.65,'rgba(30,90,60,.20)');grd.addColorStop(1,'rgba(0,0,0,0)');
+  lx.fillStyle=grd;lx.beginPath();lx.ellipse(LW/2,env.ey+env.eh*0.58,env.ew*0.72,env.eh*0.85,0,0,6.29);lx.fill();
+  lx.globalAlpha=0.22*assembleK;lx.fillStyle='#000';
+  lx.beginPath();lx.ellipse(LW/2,env.ey+env.eh+18,env.ew*0.42,13,0,0,6.29);lx.fill();lx.restore();
   let openK=0;
   if(letterPhase==='opening')openK=Math.min(1,(now-openT0)/3400); // opens slowly
   const oe=openK<0.5?2*openK*openK:1-Math.pow(-2*openK+2,2)/2;
@@ -240,7 +300,7 @@ function drawLetters(now){
     let k=Math.min(1,Math.max(0,(t/3.0-p.delay)/(1-p.delay)));
     k=1-Math.pow(1-k,3);
     let x=p.sx+(p.x-p.sx)*k, y=p.sy+(p.y-p.sy)*k+Math.sin(now/900+p.ph)*1.6*k;
-    let alpha=k*(p.seal?1:0.92);
+    let alpha=k*(p.seal?1:0.95)*(p.shade||1);
     if(openK>0){
       if(p.flap){ // flap folds up around the top edge, slowly
         const fy=env.ey+(p.y-env.ey)*Math.cos(oe*Math.PI*0.92);
@@ -256,7 +316,7 @@ function drawLetters(now){
     if(alpha<=0.01)continue;
     lx.globalAlpha=alpha;lx.fillStyle=p.col;
     lx.font=p.size+'px Georgia,serif';
-    lx.shadowColor=p.col;lx.shadowBlur=7;
+    lx.shadowColor=p.col;lx.shadowBlur=(p.seal||p.size>10)?6:2.5;
     lx.fillText(p.ch,x,y);
   }
   lx.globalAlpha=1;lx.shadowBlur=0;
@@ -280,8 +340,71 @@ letterStage.addEventListener('click',openLetters);
 document.getElementById('toGlobes').onclick=function(){showStage('choose');};
 document.querySelectorAll('.globe').forEach(g=>g.onclick=function(){
   g.style.transform='scale(1.35)';g.style.boxShadow='0 0 70px rgba(255,220,140,.95)';
-  setTimeout(()=>{showStage(null);started=true;t0=performance.now();
-  setTimeout(()=>document.getElementById('msg').style.opacity=1,10000);},650);});
+  setTimeout(()=>showStage('store'),650);});
+document.getElementById('buildTree').onclick=function(){
+  applyDecor();showStage(null);started=true;t0=performance.now();
+  setTimeout(()=>orbitHint(true),900);setTimeout(()=>orbitHint(false),8000);
+  setTimeout(()=>document.getElementById('msg').style.opacity=1,10000);};
+
+// ---- decorate store (free, playful — no payment) ----
+const DECOR={
+ ornaments:{label:'🔴 ornaments',options:[
+  {name:'classic',cols:[0xff4d6d,0xffd166,0xffffff,0xff9f6e]},
+  {name:'pink dream',cols:[0xff8fab,0xffc2d4,0xffffff,0xff5d8f]},
+  {name:'ice blue',cols:[0x6ee7ff,0xbdeaff,0xffffff,0x4da3ff]},
+  {name:'purple royal',cols:[0xc39bff,0x8e5bd6,0xffd166,0xffffff]},
+  {name:'rainbow',cols:[0xff4d6d,0xffd166,0x6ee7ff,0x7dffb0,0xc39bff]}]},
+ garland:{label:'✨ lights & garland',options:[
+  {name:'gold',cols:[0xffd27a]},{name:'warm white',cols:[0xfff3cf]},
+  {name:'pink glow',cols:[0xff9ec4]},{name:'ice glow',cols:[0x9fe8ff]}]},
+ star:{label:'⭐ star on top',options:[
+  {name:'gold',cols:[0xffe27a]},{name:'pink',cols:[0xff8fab]},
+  {name:'ice',cols:[0xbdeaff]},{name:'silver',cols:[0xf2f2f2]}]},
+ tree:{label:'🌲 tree style',options:[
+  {name:'classic green',cols:[0x1d7a45],tint:[1,1,1],snow:0},
+  {name:'snowy',cols:[0xdff3ff],tint:[0.75,0.95,0.9],snow:0.45},
+  {name:'deep emerald',cols:[0x0b4d33],tint:[0.45,0.85,0.65],snow:0},
+  {name:'mint',cols:[0x63d6a4],tint:[0.8,1.15,0.95],snow:0.12}]}
+};
+const chosen={ornaments:0,garland:0,star:0,tree:0};
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
+(function buildShop(){const shop=document.getElementById('shop');
+ for(const key in DECOR){const cat=DECOR[key];
+  const h=document.createElement('h3');h.textContent=cat.label;shop.appendChild(h);
+  const row=document.createElement('div');row.className='opts';
+  cat.options.forEach((o,i)=>{const b=document.createElement('button');
+   b.className='opt'+(i===0?' sel':'');b.dataset.cat=key;b.dataset.i=i;
+   b.innerHTML='<span class="sw">'+o.cols.map(c=>'<i style="background:'+hex(c)+'"></i>').join('')+'</span>'+o.name;
+   b.onclick=()=>{chosen[key]=i;row.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));
+     b.classList.add('sel');previewDecor();};
+   row.appendChild(b);});
+  shop.appendChild(row);}
+ previewDecor();})();
+function previewDecor(){
+ const orn=DECOR.ornaments.options[chosen.ornaments].cols;
+ document.getElementById('pvGarland').setAttribute('stroke',hex(DECOR.garland.options[chosen.garland].cols[0]));
+ document.getElementById('pvStar').setAttribute('fill',hex(DECOR.star.options[chosen.star].cols[0]));
+ document.getElementById('pvTree').setAttribute('fill',hex(DECOR.tree.options[chosen.tree].cols[0]));
+ const spots=[[100,86],[82,116],[118,118],[70,148],[100,140],[130,150],[88,164],[116,166]];
+ document.getElementById('pvOrns').innerHTML=spots.map((s,i)=>
+  '<circle cx="'+s[0]+'" cy="'+s[1]+'" r="7" fill="'+hex(orn[i%orn.length])+'"/>').join('');}
+function applyDecor(){
+ const orn=DECOR.ornaments.options[chosen.ornaments].cols;
+ ornGroup.children.forEach((o,i)=>o.material.color.setHex(orn[i%orn.length]));
+ const gc=new THREE.Color(DECOR.garland.options[chosen.garland].cols[0]);
+ if(window._garland){const attr=window._garland.geometry.attributes.color;
+  for(let i=0;i<attr.count;i++){const b=0.85+((i*37)%10)/22;attr.setXYZ(i,gc.r*b,gc.g*b,gc.b*b);}
+  attr.needsUpdate=true;}
+ glow.color.copy(gc);
+ const sc=DECOR.star.options[chosen.star].cols[0];
+ if(window._starMesh)window._starMesh.material.color.setHex(sc);
+ if(window._starHalo)window._starHalo.material.color.setHex(sc);
+ const tr=DECOR.tree.options[chosen.tree],colAttr=treeGeo.attributes.color;
+ for(let i=0;i<N;i++){const snowMix=(i%97)/97<tr.snow?0.75:0;
+  colAttr.array[i*3]=tColBase[i*3]*tr.tint[0]*(1-snowMix)+snowMix*0.85;
+  colAttr.array[i*3+1]=tColBase[i*3+1]*tr.tint[1]*(1-snowMix)+snowMix*0.92;
+  colAttr.array[i*3+2]=tColBase[i*3+2]*tr.tint[2]*(1-snowMix)+snowMix*1.0;}
+ colAttr.needsUpdate=true;}
 
 // gentle music-box: Jingle Bells (public domain) + soft pad arpeggio, synthesized live
 function startMusic(){try{
@@ -319,7 +442,8 @@ if(location.hash==='#letters')letterT0=performance.now()-4200;
 if(location.hash==='#opening')setTimeout(()=>{letterT0=performance.now()-5000;openLetters();openT0=performance.now()-1500;},100);
 if(location.hash==='#card')setTimeout(()=>{letterStage.remove();showStage('cardStage');},100);
 if(location.hash==='#choose')setTimeout(()=>{letterStage.remove();showStage('choose');},100);
-if(location.hash==='#preview')setTimeout(()=>{letterStage.remove();showStage('choose');document.querySelector('.globe').click();setTimeout(()=>{t0-=12500;document.getElementById('msg').style.opacity=1;},900);},100);
+if(location.hash==='#store')setTimeout(()=>{letterStage.remove();showStage('store');},100);
+if(location.hash==='#preview')setTimeout(()=>{letterStage.remove();showStage('store');document.getElementById('buildTree').click();setTimeout(()=>{t0-=12500;document.getElementById('msg').style.opacity=1;orbitHint(true);},900);},100);
 const ease=t=>1-Math.pow(1-t,3);
 function animate(now){requestAnimationFrame(animate);
 const t=now/1000;
@@ -332,7 +456,7 @@ const t=now/1000;
     pos[i*3+1]=tStart[i*3+1]+(tTarget[i*3+1]-tStart[i*3+1])*k;
     pos[i*3+2]=tStart[i*3+2]+(tTarget[i*3+2]-tStart[i*3+2])*k;}
   treeGeo.attributes.position.needsUpdate=true;
-  treeGroup.rotation.y=t*0.16;
+  if(performance.now()-orbit.lastTouch>4500)treeGroup.rotation.y+=0.0027; // gentle spin, pauses while she drags
   ornGroup.children.forEach((o,i)=>{const s=0.75+0.45*Math.sin(t*2.6+o.userData.ph);o.scale.setScalar(started&&el>3?s:0.001);});
   const starK=started?Math.min(1,Math.max(0,(el-5.2)/1.2)):0;
   starGroup.scale.setScalar(Math.max(0.001,ease(starK)*(1+0.08*Math.sin(t*3))));
@@ -355,9 +479,16 @@ const t=now/1000;
     if(sPos[i*3+1]<-2)sPos[i*3+1]=18;}
   snowGeo.attributes.position.needsUpdate=true;
   glow.intensity=2+Math.sin(t*2.2)*0.5;
-  camera.position.x+=((mx*2.2)-camera.position.x)*0.04;
-  camera.position.y+=((3.6-my*1.1)-camera.position.y)*0.04;
-  camera.lookAt(0,4.6,0);
+  // damped orbit camera
+  orbit.theta+=(orbit.tTheta-orbit.theta)*0.07;
+  orbit.phi+=(orbit.tPhi-orbit.phi)*0.07;
+  orbit.radius+=(orbit.tRadius-orbit.radius)*0.08;
+  orbit.target.lerp(orbit.tTarget,0.08);
+  camera.position.set(
+    orbit.target.x+orbit.radius*Math.sin(orbit.phi)*Math.sin(orbit.theta),
+    orbit.target.y+orbit.radius*Math.cos(orbit.phi),
+    orbit.target.z+orbit.radius*Math.sin(orbit.phi)*Math.cos(orbit.theta));
+  camera.lookAt(orbit.target);
   renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
