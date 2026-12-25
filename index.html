@@ -6,10 +6,10 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box}html,body{height:100%;overflow:hidden;background:#04101e;font-family:Georgia,'Times New Roman',serif;color:#fff}
 #scene{position:fixed;inset:0}
-#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at 50% 70%,#0b2a1e 0%,#04101e 65%);z-index:10;transition:opacity 1.2s;text-align:center;padding:24px}
-#start h1{font-size:clamp(26px,7vw,44px);font-weight:normal;letter-spacing:.04em;color:#ffe9b8;text-shadow:0 0 24px rgba(255,200,80,.55)}
-#start p{color:#bcd6c8;font-style:italic;font-size:clamp(15px,4vw,19px)}
-#btn{font-family:inherit;font-size:19px;padding:15px 38px;border-radius:999px;border:1px solid rgba(255,215,130,.7);background:rgba(20,60,40,.55);color:#ffe9b8;cursor:pointer;box-shadow:0 0 26px rgba(255,200,80,.35);animation:pulse 2s infinite}
+#letterStage{position:fixed;inset:0;z-index:12;background:radial-gradient(ellipse at 50% 70%,#0b2a1e 0%,#04101e 65%);cursor:pointer;transition:opacity 1.4s}
+#letters{position:absolute;inset:0;width:100%;height:100%}
+#letterHint{position:absolute;left:0;right:0;bottom:9%;text-align:center;color:#ffe9b8;font-style:italic;font-size:clamp(16px,4.5vw,21px);text-shadow:0 0 18px rgba(255,200,80,.7);opacity:0;transition:opacity 1.2s;pointer-events:none;animation:pulse 2.2s infinite}
+#letterTitle{position:absolute;left:0;right:0;top:9%;text-align:center;color:#ffe9b8;font-size:clamp(24px,6.5vw,40px);letter-spacing:.05em;text-shadow:0 0 24px rgba(255,200,80,.55);opacity:0;transition:opacity 1.6s;pointer-events:none}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 #msg{position:fixed;left:0;right:0;bottom:4.5%;background:linear-gradient(transparent,rgba(2,10,8,.88) 40%);padding-top:34px;padding-bottom:14px;text-align:center;z-index:5;opacity:0;transition:opacity 2.5s;pointer-events:none;padding:0 20px}
 #msg .main{font-size:clamp(24px,6.5vw,42px);color:#ffe9b8;text-shadow:0 0 22px rgba(255,200,80,.7)}
@@ -30,7 +30,7 @@
 </style></head><body>
 <div id="scene"></div>
 <div id="msg"><div class="main">Wishing you a Merry Christmas<br>and a Happy New Year ✨</div><div class="sub">I wish I could be there with you next Christmas 🤍</div></div>
-<div id="start"><h1>🎄 For Leen 🎄</h1><p>someone grew a little tree of lights, just for you</p><button id="btn">✨ tap to light the tree ✨</button></div>
+<div id="letterStage"><canvas id="letters"></canvas><div id="letterTitle">🎄 For Leen 🎄</div><div id="letterHint">✨ tap to open ✨</div></div>
 <div id="cardStage" class="stage"><div class="card"><h2>Wishing you a Merry Christmas<br>and a Happy New Year ✨</h2><p>I wish I could be there with you next Christmas 🤍</p></div><button class="next" id="toGlobes">continue ✨</button></div>
 <div id="choose" class="stage"><h2>choose a snowball ❄️</h2><p>pick one, and see what's inside…</p><div id="globes">
 <button class="globe" aria-label="snow globe with tree"><span>🎄</span></button>
@@ -194,9 +194,89 @@ let started=false,t0=0,mx=0,my=0;
 addEventListener('pointermove',e=>{mx=(e.clientX/innerWidth-0.5)*2;my=(e.clientY/innerHeight-0.5)*2;});
 function showStage(id){document.querySelectorAll('.stage').forEach(e=>e.style.display='none');
  if(id)document.getElementById(id).style.display='flex';}
-document.getElementById('btn').onclick=function(){
-  const s=document.getElementById('start');s.style.opacity=0;setTimeout(()=>s.remove(),900);
-  startMusic();showStage('cardStage');};
+
+// ---- opening: tiny glowing letters assemble into a message cover (envelope) ----
+// code-art glyph style, but no code/editor UI: letters form the envelope itself.
+const letterStage=document.getElementById('letterStage');
+const lc=document.getElementById('letters'),lx=lc.getContext('2d');
+let LW=0,LH=0,letterPts=[],letterPhase='assemble',letterT0=performance.now(),openT0=0;
+const GLYPHS='MerryChristmasHappyNewYear✦*·✧';
+const LCOLS=['#ffe9b8','#ffd27a','#7dffb0','#a8e6ff','#ffffff','#ffb3c2'];
+function buildLetters(){
+  const dpr=Math.min(devicePixelRatio||1,2);
+  LW=innerWidth;LH=innerHeight;lc.width=LW*dpr;lc.height=LH*dpr;lx.setTransform(dpr,0,0,dpr,0,0);
+  const ew=Math.min(LW*0.86,540),eh=ew*0.62,ex=(LW-ew)/2,ey=LH*0.5-eh/2;
+  letterPts=[];
+  const step=mob?10:11;
+  for(let y=ey;y<=ey+eh;y+=step)for(let x=ex;x<=ex+ew;x+=step){
+    const nx=(x-ex)/ew,ny=(y-ey)/eh;
+    const flap=ny<0.5-Math.abs(nx-0.5);            // top triangle = envelope flap
+    const edge=nx<0.03||nx>0.97||ny<0.045||ny>0.955||Math.abs(ny-(0.5-Math.abs(nx-0.5)))<0.035;
+    const seal=Math.hypot(nx-0.5,(ny-0.5)*1.6)<0.085; // heart seal at flap tip
+    if(!edge&&!seal&&Math.random()<0.42)continue;  // airy letter fill
+    const a=Math.random()*6.28,r=Math.max(LW,LH)*(0.55+Math.random()*0.5);
+    letterPts.push({x,y,sx:LW/2+Math.cos(a)*r,sy:LH/2+Math.sin(a)*r,
+      ch:seal?'♥':GLYPHS[(Math.random()*GLYPHS.length)|0],
+      col:seal?'#ff8fab':(edge?'#ffe9b8':LCOLS[(Math.random()*LCOLS.length)|0]),
+      size:seal?13:(edge?12:9+Math.random()*4),flap,seal,
+      delay:Math.random()*0.55,ph:Math.random()*6.28,
+      dx:(nx-0.5)*(1.6+Math.random()*1.6),dy:-0.6-Math.random()*1.8});
+  }
+  letterPts._env={ex,ey,ew,eh};
+}
+buildLetters();addEventListener('resize',()=>{if(letterPhase==='assemble')buildLetters();});
+setTimeout(()=>{document.getElementById('letterTitle').style.opacity=1;},1400);
+setTimeout(()=>{if(letterPhase==='assemble')document.getElementById('letterHint').style.opacity=1;},3200);
+function drawLetters(now){
+  if(letterPhase==='done')return;
+  requestAnimationFrame(drawLetters);
+  lx.clearRect(0,0,LW,LH);
+  const t=(now-letterT0)/1000,env=letterPts._env;
+  let openK=0;
+  if(letterPhase==='opening')openK=Math.min(1,(now-openT0)/3400); // opens slowly
+  const oe=openK<0.5?2*openK*openK:1-Math.pow(-2*openK+2,2)/2;
+  lx.textAlign='center';lx.textBaseline='middle';
+  for(const p of letterPts){
+    let k=Math.min(1,Math.max(0,(t/3.0-p.delay)/(1-p.delay)));
+    k=1-Math.pow(1-k,3);
+    let x=p.sx+(p.x-p.sx)*k, y=p.sy+(p.y-p.sy)*k+Math.sin(now/900+p.ph)*1.6*k;
+    let alpha=k*(p.seal?1:0.92);
+    if(openK>0){
+      if(p.flap){ // flap folds up around the top edge, slowly
+        const fy=env.ey+(p.y-env.ey)*Math.cos(oe*Math.PI*0.92);
+        y=fy-(p.y-env.ey)*0.12*oe; x+=(p.x-LW/2)*0.10*oe;
+        alpha*=1-oe*0.85;
+      }else{ // body letters drift away like sparks
+        const d=Math.max(0,oe-0.18)/0.82;
+        x+=p.dx*160*d*d; y+=p.dy*190*d*d;
+        alpha*=1-d;
+      }
+      if(p.seal)alpha*=1-oe;
+    }
+    if(alpha<=0.01)continue;
+    lx.globalAlpha=alpha;lx.fillStyle=p.col;
+    lx.font=p.size+'px Georgia,serif';
+    lx.shadowColor=p.col;lx.shadowBlur=7;
+    lx.fillText(p.ch,x,y);
+  }
+  lx.globalAlpha=1;lx.shadowBlur=0;
+  if(letterPhase==='opening'&&openK>=1){
+    letterPhase='done';letterStage.style.opacity=0;
+    setTimeout(()=>letterStage.remove(),900);
+  }
+}
+requestAnimationFrame(drawLetters);
+let letterOpened=false;
+function openLetters(){
+  if(letterOpened||letterPhase!=='assemble')return;
+  letterOpened=true;letterPhase='opening';openT0=performance.now();
+  document.getElementById('letterHint').style.opacity=0;
+  document.getElementById('letterTitle').style.opacity=0;
+  startMusic();
+  setTimeout(()=>showStage('cardStage'),1900); // message revealed as letters part
+}
+letterStage.addEventListener('click',openLetters);
+
 document.getElementById('toGlobes').onclick=function(){showStage('choose');};
 document.querySelectorAll('.globe').forEach(g=>g.onclick=function(){
   g.style.transform='scale(1.35)';g.style.boxShadow='0 0 70px rgba(255,220,140,.95)';
@@ -235,11 +315,14 @@ function startMusic(){try{
 }catch(e){}}
 
 // preview hooks for screenshots (removed before final send if needed)
+if(location.hash==='#letters')letterT0=performance.now()-4200;
+if(location.hash==='#opening')setTimeout(()=>{letterT0=performance.now()-5000;openLetters();openT0=performance.now()-1500;},100);
+if(location.hash==='#card')setTimeout(()=>{letterStage.remove();showStage('cardStage');},100);
+if(location.hash==='#choose')setTimeout(()=>{letterStage.remove();showStage('choose');},100);
+if(location.hash==='#preview')setTimeout(()=>{letterStage.remove();showStage('choose');document.querySelector('.globe').click();setTimeout(()=>{t0-=12500;document.getElementById('msg').style.opacity=1;},900);},100);
 const ease=t=>1-Math.pow(1-t,3);
 function animate(now){requestAnimationFrame(animate);
-if(location.hash==='#card')setTimeout(()=>document.getElementById('btn').click(),300);
-if(location.hash==='#choose')setTimeout(()=>{document.getElementById('btn').click();document.getElementById('toGlobes').click();},300);
-if(location.hash==='#preview')setTimeout(()=>{document.getElementById('btn').click();document.getElementById('toGlobes').click();document.querySelector('.globe').click();setTimeout(()=>{t0-=12500;document.getElementById('msg').style.opacity=1;},900);},300);const t=now/1000;
+const t=now/1000;
   const el=started?(now-t0)/1000:0;
   // tree grows over ~6s
   const pos=treeGeo.attributes.position.array;
